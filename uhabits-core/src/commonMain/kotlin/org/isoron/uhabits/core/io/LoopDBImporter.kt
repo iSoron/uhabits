@@ -36,6 +36,7 @@ import org.isoron.uhabits.core.commands.EditHabitCommand
 import org.isoron.uhabits.core.database.HabitData
 import org.isoron.uhabits.core.models.Entry
 import org.isoron.uhabits.core.models.HabitList
+import org.isoron.uhabits.core.models.HabitSchedule
 import org.isoron.uhabits.core.models.ModelFactory
 import org.isoron.uhabits.core.models.sqlite.SQLiteHabitList
 import org.isoron.uhabits.core.utils.isSQLite3File
@@ -89,10 +90,22 @@ class LoopDBImporter(
                 habit = modelFactory.buildHabit()
                 val imported = habitData.copy(id = null)
                 SQLiteHabitList.copyTo(imported, habit)
+                if (habitData.freqType == HabitSchedule.TYPE_PATTERN) {
+                    habit.schedule = HabitSchedule.Pattern(
+                        loadSegments(db, habitData.id!!),
+                        habitData.freqPatternStart
+                    )
+                }
                 CreateHabitCommand(modelFactory, habitList, habit).run()
             } else {
                 val modified = modelFactory.buildHabit()
                 SQLiteHabitList.copyTo(habitData.copy(id = habit.id), modified)
+                if (habitData.freqType == HabitSchedule.TYPE_PATTERN) {
+                    modified.schedule = HabitSchedule.Pattern(
+                        loadSegments(db, habitData.id!!),
+                        habitData.freqPatternStart
+                    )
+                }
                 EditHabitCommand(habitList, habit.id!!, modified).run()
             }
 
@@ -123,7 +136,10 @@ class LoopDBImporter(
         db.query(
             "SELECT id, name, description, question, freq_num, freq_den, color, " +
                 "position, reminder_hour, reminder_min, reminder_days, highlight, " +
-                "archived, type, target_value, target_type, unit, uuid, category " +
+                "archived, type, target_value, target_type, unit, uuid, category, " +
+                "freq_type, freq_window_count, freq_window_start_hour, freq_window_start_min, " +
+                "freq_window_end_hour, freq_window_end_min, freq_pattern_start, " +
+                "freq_pattern_reminder_hour, freq_pattern_reminder_min " +
                 "FROM Habits ORDER BY position"
         ) { stmt ->
             result.add(
@@ -146,7 +162,34 @@ class LoopDBImporter(
                     targetType = stmt.getIntOrNull(15) ?: 0,
                     unit = stmt.getTextOrNull(16) ?: "",
                     uuid = stmt.getTextOrNull(17),
-                    category = stmt.getText(18)
+                    category = stmt.getText(18),
+                    freqType = stmt.getIntOrNull(19) ?: 0,
+                    freqWindowCount = stmt.getIntOrNull(20),
+                    freqWindowStartHour = stmt.getIntOrNull(21),
+                    freqWindowStartMin = stmt.getIntOrNull(22),
+                    freqWindowEndHour = stmt.getIntOrNull(23),
+                    freqWindowEndMin = stmt.getIntOrNull(24),
+                    freqPatternStart = stmt.getIntOrNull(25) ?: 0,
+                    freqPatternReminderHour = stmt.getIntOrNull(26) ?: 9,
+                    freqPatternReminderMin = stmt.getIntOrNull(27) ?: 0
+                )
+            )
+        }
+        return result
+    }
+
+    private fun loadSegments(db: Database, habitId: Long): List<HabitSchedule.Pattern.Segment> {
+        val result = mutableListOf<HabitSchedule.Pattern.Segment>()
+        db.query(
+            "SELECT freq_num, freq_den, duration_days FROM HabitScheduleSegments " +
+                "WHERE habit_id = ? ORDER BY position",
+            habitId.toString()
+        ) { stmt ->
+            result.add(
+                HabitSchedule.Pattern.Segment(
+                    freqNum = stmt.getIntOrNull(0) ?: 1,
+                    freqDen = stmt.getIntOrNull(1) ?: 1,
+                    durationDays = stmt.getIntOrNull(2) ?: 7
                 )
             )
         }

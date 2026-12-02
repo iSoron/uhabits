@@ -22,10 +22,13 @@ import me.tatarka.inject.annotations.Inject
 import org.isoron.platform.Synchronized
 import org.isoron.uhabits.core.database.HabitData
 import org.isoron.uhabits.core.database.HabitRepository
+import org.isoron.uhabits.core.database.ScheduleSegmentData
+import org.isoron.uhabits.core.database.ScheduleSegmentRepository
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitMatcher
+import org.isoron.uhabits.core.models.HabitSchedule
 import org.isoron.uhabits.core.models.HabitType
 import org.isoron.uhabits.core.models.ModelFactory
 import org.isoron.uhabits.core.models.NumericalHabitType
@@ -40,6 +43,7 @@ import org.isoron.uhabits.core.models.memory.MemoryHabitList
 @Inject
 class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
     private val repository: HabitRepository = (modelFactory as SQLModelFactory).habitRepository
+    private val segmentRepository: ScheduleSegmentRepository = (modelFactory as SQLModelFactory).scheduleSegmentRepository
     private val list: MemoryHabitList = MemoryHabitList()
     private var loaded = false
 
@@ -53,6 +57,15 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
             if (rec.position != expectedPosition) shouldRebuildOrder = true
             val h = modelFactory.buildHabit()
             copyTo(rec, h)
+            if (rec.freqType == HabitSchedule.TYPE_PATTERN && h.id != null) {
+                val segData = segmentRepository.findByHabitId(h.id!!)
+                h.schedule = HabitSchedule.Pattern(
+                    segments = segData.map {
+                        HabitSchedule.Pattern.Segment(it.freqNum, it.freqDen, it.durationDays)
+                    },
+                    startDaysSince2000 = rec.freqPatternStart
+                )
+            }
             (h.originalEntries as SQLiteEntryList).habitId = h.id
             list.add(h)
         }
@@ -68,8 +81,20 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
         val id = repository.insert(data)
         habit.id = id
         (habit.originalEntries as SQLiteEntryList).habitId = id
+        saveSegments(habit)
         list.add(habit)
         observable.notifyListeners()
+    }
+
+    private fun saveSegments(habit: Habit) {
+        val id = habit.id ?: return
+        val pattern = habit.schedule as? HabitSchedule.Pattern ?: return
+        segmentRepository.replaceForHabit(
+            id,
+            pattern.segments.mapIndexed { i, seg ->
+                ScheduleSegmentData(id, i, seg.freqNum, seg.freqDen, seg.durationDays, false)
+            }
+        )
     }
 
     @Synchronized
@@ -140,6 +165,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
         loadRecords()
         list.remove(h)
         h.originalEntries.clear()
+        h.id?.let { segmentRepository.replaceForHabit(it, emptyList()) }
         repository.delete(h.id!!)
         rebuildOrder()
         observable.notifyListeners()
@@ -150,6 +176,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
         list.removeAll()
         repository.execSQL("delete from habits")
         repository.execSQL("delete from repetitions")
+        repository.execSQL("delete from HabitScheduleSegments")
         observable.notifyListeners()
     }
 
@@ -232,6 +259,7 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
         for (h in habits) {
             val data = copyFrom(h)
             repository.update(data)
+            saveSegments(h)
         }
         observable.notifyListeners()
     }
@@ -248,7 +276,17 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
 
     companion object {
         fun copyFrom(habit: Habit): HabitData {
-            val (numerator, denominator) = habit.frequency
+            val schedule = habit.schedule
+            val (numerator, denominator) = when (schedule) {
+                is HabitSchedule.TimeWindow -> Pair(schedule.count.coerceAtLeast(1), 1)
+                is HabitSchedule.Pattern -> schedule.toFrequency().let { Pair(it.numerator, it.denominator) }
+                null -> Pair(habit.frequency.numerator, habit.frequency.denominator)
+            }
+            val freqType = when (schedule) {
+                is HabitSchedule.TimeWindow -> HabitSchedule.TYPE_TIME_WINDOW
+                is HabitSchedule.Pattern -> HabitSchedule.TYPE_PATTERN
+                null -> HabitSchedule.TYPE_SIMPLE
+            }
             return HabitData(
                 id = habit.id,
                 name = habit.name,
@@ -258,8 +296,8 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
                 freqDen = denominator,
                 color = habit.color.paletteIndex,
                 position = habit.position,
-                reminderHour = habit.reminder?.hour,
-                reminderMin = habit.reminder?.minute,
+                reminderHour = habit.reminder?.hour?.takeIf { it >= 0 },
+                reminderMin = habit.reminder?.minute?.takeIf { it >= 0 },
                 reminderDays = habit.reminder?.days?.toInteger() ?: 0,
                 highlight = 0,
                 archived = if (habit.isArchived) 1 else 0,
@@ -268,7 +306,16 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
                 targetType = habit.targetType.value,
                 unit = habit.unit,
                 uuid = habit.uuid,
-                category = habit.category
+                category = habit.category,
+                freqType = freqType,
+                freqWindowCount = (schedule as? HabitSchedule.TimeWindow)?.count,
+                freqWindowStartHour = (schedule as? HabitSchedule.TimeWindow)?.startHour,
+                freqWindowStartMin = (schedule as? HabitSchedule.TimeWindow)?.startMin,
+                freqWindowEndHour = (schedule as? HabitSchedule.TimeWindow)?.endHour,
+                freqWindowEndMin = (schedule as? HabitSchedule.TimeWindow)?.endMin,
+                freqPatternStart = (schedule as? HabitSchedule.Pattern)?.startDaysSince2000 ?: 0,
+                freqPatternReminderHour = 9,
+                freqPatternReminderMin = 0
             )
         }
 
@@ -277,7 +324,6 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
             habit.name = data.name
             habit.description = data.description
             habit.question = data.question
-            habit.frequency = Frequency(data.freqNum, data.freqDen)
             habit.color = PaletteColor(data.color)
             habit.isArchived = data.archived != 0
             habit.type = HabitType.fromInt(data.type)
@@ -287,12 +333,37 @@ class SQLiteHabitList(private val modelFactory: ModelFactory) : HabitList() {
             habit.position = data.position
             habit.uuid = data.uuid
             habit.category = data.category
+
+            when (data.freqType) {
+                HabitSchedule.TYPE_TIME_WINDOW -> {
+                    val count = data.freqWindowCount ?: 1
+                    val tw = HabitSchedule.TimeWindow(
+                        count = count,
+                        startHour = data.freqWindowStartHour ?: 9,
+                        startMin = data.freqWindowStartMin ?: 0,
+                        endHour = data.freqWindowEndHour ?: 21,
+                        endMin = data.freqWindowEndMin ?: 0
+                    )
+                    habit.schedule = tw
+                    habit.frequency = tw.toFrequency()
+                }
+                HabitSchedule.TYPE_PATTERN -> {
+                    // Segments loaded separately after copyTo; set placeholder here
+                    habit.frequency = Frequency(data.freqNum, data.freqDen)
+                    // Pattern schedule assigned in loadRecords after segment query
+                }
+                else -> {
+                    habit.schedule = null
+                    habit.frequency = Frequency(data.freqNum, data.freqDen)
+                }
+            }
+
+            // Reminder: hour=-1 means "enabled, time from schedule"
             if (data.reminderHour != null && data.reminderMin != null) {
-                habit.reminder = Reminder(
-                    data.reminderHour!!,
-                    data.reminderMin!!,
-                    WeekdayList(data.reminderDays)
-                )
+                habit.reminder = Reminder(data.reminderHour!!, data.reminderMin!!, WeekdayList(data.reminderDays))
+            } else if (data.freqType != HabitSchedule.TYPE_SIMPLE && data.reminderDays != 0) {
+                // Non-simple schedule with day filter but no explicit time
+                habit.reminder = Reminder(-1, -1, WeekdayList(data.reminderDays))
             }
         }
     }
