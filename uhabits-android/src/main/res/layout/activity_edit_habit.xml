@@ -235,10 +235,37 @@
                         style="@style/FormLabel"
                         android:text="@string/reminder" />
 
+                    <!-- Simple frequency: time picker dropdown -->
                     <TextView
                         style="@style/FormDropdown"
                         android:id="@+id/reminderTimePicker"
                         android:text="@string/reminder_off" />
+
+                    <!-- Non-simple frequency: on/off toggle -->
+                    <LinearLayout
+                        android:id="@+id/reminderToggleRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp"
+                        android:visibility="gone"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/reminder"
+                            android:textSize="@dimen/regularTextSize" />
+
+                        <androidx.appcompat.widget.SwitchCompat
+                            android:id="@+id/reminderToggle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" />
+                    </LinearLayout>
 
                     <View
                         style="@style/FormDivider"

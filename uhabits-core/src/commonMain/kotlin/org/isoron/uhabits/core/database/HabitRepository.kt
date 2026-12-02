@@ -25,7 +25,17 @@ data class HabitData(
     var targetType: Int = 0,
     var unit: String = "",
     var uuid: String? = null,
-    var category: String = ""
+    var category: String = "",
+    // Extended schedule fields (migration 27)
+    var freqType: Int = 0,
+    var freqWindowCount: Int? = null,
+    var freqWindowStartHour: Int? = null,
+    var freqWindowStartMin: Int? = null,
+    var freqWindowEndHour: Int? = null,
+    var freqWindowEndMin: Int? = null,
+    var freqPatternStart: Int = 0,
+    var freqPatternReminderHour: Int = 9,
+    var freqPatternReminderMin: Int = 0
 )
 
 class HabitRepository(private val db: Database) {
@@ -33,7 +43,10 @@ class HabitRepository(private val db: Database) {
         db.prepareStatement(
             """SELECT id, name, description, question, freq_num, freq_den, color,
                position, reminder_hour, reminder_min, reminder_days, highlight,
-               archived, type, target_value, target_type, unit, uuid, category
+               archived, type, target_value, target_type, unit, uuid, category,
+               freq_type, freq_window_count, freq_window_start_hour, freq_window_start_min,
+               freq_window_end_hour, freq_window_end_min, freq_pattern_start,
+               freq_pattern_reminder_hour, freq_pattern_reminder_min
                FROM Habits ORDER BY position"""
         )
     }
@@ -42,8 +55,11 @@ class HabitRepository(private val db: Database) {
         db.prepareStatement(
             """INSERT INTO Habits(name, description, question, freq_num, freq_den,
                color, position, reminder_hour, reminder_min, reminder_days,
-               highlight, archived, type, target_value, target_type, unit, uuid, category)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
+               highlight, archived, type, target_value, target_type, unit, uuid, category,
+               freq_type, freq_window_count, freq_window_start_hour, freq_window_start_min,
+               freq_window_end_hour, freq_window_end_min, freq_pattern_start,
+               freq_pattern_reminder_hour, freq_pattern_reminder_min)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
         )
     }
 
@@ -51,8 +67,11 @@ class HabitRepository(private val db: Database) {
         db.prepareStatement(
             """INSERT INTO Habits(id, name, description, question, freq_num, freq_den,
                color, position, reminder_hour, reminder_min, reminder_days,
-               highlight, archived, type, target_value, target_type, unit, uuid, category)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
+               highlight, archived, type, target_value, target_type, unit, uuid, category,
+               freq_type, freq_window_count, freq_window_start_hour, freq_window_start_min,
+               freq_window_end_hour, freq_window_end_min, freq_pattern_start,
+               freq_pattern_reminder_hour, freq_pattern_reminder_min)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
         )
     }
 
@@ -61,7 +80,11 @@ class HabitRepository(private val db: Database) {
             """UPDATE Habits SET name=?, description=?, question=?, freq_num=?,
                freq_den=?, color=?, position=?, reminder_hour=?, reminder_min=?,
                reminder_days=?, highlight=?, archived=?, type=?, target_value=?,
-               target_type=?, unit=?, uuid=?, category=? WHERE id=?"""
+               target_type=?, unit=?, uuid=?, category=?,
+               freq_type=?, freq_window_count=?, freq_window_start_hour=?,
+               freq_window_start_min=?, freq_window_end_hour=?, freq_window_end_min=?,
+               freq_pattern_start=?, freq_pattern_reminder_hour=?,
+               freq_pattern_reminder_min=? WHERE id=?"""
         )
     }
 
@@ -95,7 +118,7 @@ class HabitRepository(private val db: Database) {
     fun update(data: HabitData) {
         updateStmt.reset()
         bindForInsert(updateStmt, data)
-        updateStmt.bindLong(19, data.id!!)
+        updateStmt.bindLong(28, data.id!!)
         updateStmt.step()
     }
 
@@ -129,6 +152,15 @@ class HabitRepository(private val db: Database) {
         stmt.bindText(16 + o, data.unit)
         if (data.uuid != null) stmt.bindText(17 + o, data.uuid!!) else stmt.bindNull(17 + o)
         stmt.bindText(18 + o, data.category)
+        stmt.bindInt(19 + o, data.freqType)
+        if (data.freqWindowCount != null) stmt.bindInt(20 + o, data.freqWindowCount!!) else stmt.bindNull(20 + o)
+        if (data.freqWindowStartHour != null) stmt.bindInt(21 + o, data.freqWindowStartHour!!) else stmt.bindNull(21 + o)
+        if (data.freqWindowStartMin != null) stmt.bindInt(22 + o, data.freqWindowStartMin!!) else stmt.bindNull(22 + o)
+        if (data.freqWindowEndHour != null) stmt.bindInt(23 + o, data.freqWindowEndHour!!) else stmt.bindNull(23 + o)
+        if (data.freqWindowEndMin != null) stmt.bindInt(24 + o, data.freqWindowEndMin!!) else stmt.bindNull(24 + o)
+        stmt.bindInt(25 + o, data.freqPatternStart)
+        stmt.bindInt(26 + o, data.freqPatternReminderHour)
+        stmt.bindInt(27 + o, data.freqPatternReminderMin)
     }
 
     private fun readRow(stmt: PreparedStatement): HabitData {
@@ -151,7 +183,16 @@ class HabitRepository(private val db: Database) {
             targetType = stmt.getInt(15),
             unit = stmt.getText(16),
             uuid = stmt.getTextOrNull(17),
-            category = stmt.getText(18)
+            category = stmt.getText(18),
+            freqType = stmt.getInt(19),
+            freqWindowCount = stmt.getIntOrNull(20),
+            freqWindowStartHour = stmt.getIntOrNull(21),
+            freqWindowStartMin = stmt.getIntOrNull(22),
+            freqWindowEndHour = stmt.getIntOrNull(23),
+            freqWindowEndMin = stmt.getIntOrNull(24),
+            freqPatternStart = stmt.getInt(25),
+            freqPatternReminderHour = stmt.getInt(26),
+            freqPatternReminderMin = stmt.getInt(27)
         )
     }
 }

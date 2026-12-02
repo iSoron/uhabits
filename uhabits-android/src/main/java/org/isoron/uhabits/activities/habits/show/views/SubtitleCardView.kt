@@ -28,6 +28,7 @@ import org.isoron.platform.gui.toInt
 import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.habits.edit.formatFrequency
 import org.isoron.uhabits.activities.habits.list.views.toShortString
+import org.isoron.uhabits.core.models.HabitSchedule
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.ui.screens.habits.show.views.SubtitleCardState
 import org.isoron.uhabits.databinding.ShowHabitSubtitleBinding
@@ -50,17 +51,25 @@ class SubtitleCardView(context: Context, attrs: AttributeSet) : LinearLayout(con
     fun setState(state: SubtitleCardState) {
         val color = state.theme.color(state.color).toInt()
         val reminder = state.reminder
-        binding.frequencyLabel.text = formatFrequency(
-            state.frequency.numerator,
-            state.frequency.denominator,
-            resources
-        )
+        binding.frequencyLabel.text = when (val sched = state.schedule) {
+            is HabitSchedule.TimeWindow -> {
+                val start = formatTime(context, sched.startHour, sched.startMin) ?: "?"
+                val end = formatTime(context, sched.endHour, sched.endMin) ?: "?"
+                resources.getString(R.string.x_times_between_hours, sched.count, start, end)
+            }
+            is HabitSchedule.Pattern -> resources.getString(R.string.pattern_schedule)
+            null -> formatFrequency(
+                state.frequency.numerator,
+                state.frequency.denominator,
+                resources
+            )
+        }
         binding.questionLabel.setTextColor(color)
         binding.questionLabel.text = state.question
-        binding.reminderLabel.text = if (reminder != null) {
-            formatTime(context, reminder.hour, reminder.minute)
-        } else {
-            resources.getString(R.string.reminder_off)
+        binding.reminderLabel.text = when {
+            reminder == null -> resources.getString(R.string.reminder_off)
+            reminder.hour < 0 -> resources.getString(R.string.reminder_enabled)
+            else -> formatTime(context, reminder.hour, reminder.minute)
         }
         binding.targetText.text = "${state.targetValue.toShortString()} ${state.unit}"
 

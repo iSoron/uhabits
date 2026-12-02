@@ -188,11 +188,32 @@ abstract class HabitList : Iterable<Habit> {
             "Target Type",
             "Target Value",
             "Archived?",
-            "Category"
+            "Category",
+            "FreqType",
+            "FreqWindowCount",
+            "FreqWindowStartTime",
+            "FreqWindowEndTime",
+            "FreqPatternSegments"
         )
         sb.append(csvLine(header))
         for (habit in this) {
             val (numerator, denominator) = habit.frequency
+            val schedule = habit.schedule
+            val freqType = when (schedule) {
+                is HabitSchedule.TimeWindow -> "TIME_WINDOW"
+                is HabitSchedule.Pattern -> "PATTERN"
+                null -> "SIMPLE"
+            }
+            val windowCount = (schedule as? HabitSchedule.TimeWindow)?.count?.toString() ?: ""
+            val windowStart = (schedule as? HabitSchedule.TimeWindow)?.let {
+                format("%02d", it.startHour) + ":" + format("%02d", it.startMin)
+            } ?: ""
+            val windowEnd = (schedule as? HabitSchedule.TimeWindow)?.let {
+                format("%02d", it.endHour) + ":" + format("%02d", it.endMin)
+            } ?: ""
+            val patternSegs = (schedule as? HabitSchedule.Pattern)?.segments?.joinToString("|") {
+                "${it.freqNum}/${it.freqDen}/${it.durationDays}"
+            } ?: ""
             val cols = arrayOf(
                 format("%03d", indexOf(habit) + 1),
                 habit.name,
@@ -206,7 +227,12 @@ abstract class HabitList : Iterable<Habit> {
                 if (habit.isNumerical) habit.targetType.name else "",
                 if (habit.isNumerical) format("%.1f", habit.targetValue) else "",
                 habit.isArchived.toString(),
-                habit.category
+                habit.category,
+                freqType,
+                windowCount,
+                windowStart,
+                windowEnd,
+                patternSegs
             )
             sb.append(csvLine(cols))
         }

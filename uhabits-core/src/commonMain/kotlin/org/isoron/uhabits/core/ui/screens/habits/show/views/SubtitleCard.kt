@@ -21,6 +21,7 @@ package org.isoron.uhabits.core.ui.screens.habits.show.views
 
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
+import org.isoron.uhabits.core.models.HabitSchedule
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.PaletteColor
 import org.isoron.uhabits.core.models.Reminder
@@ -29,6 +30,7 @@ import org.isoron.uhabits.core.ui.views.Theme
 data class SubtitleCardState(
     val color: PaletteColor,
     val frequency: Frequency,
+    val schedule: HabitSchedule? = null,
     val isNumerical: Boolean,
     val question: String,
     val reminder: Reminder?,
@@ -47,6 +49,7 @@ class SubtitleCardPresenter {
         ): SubtitleCardState = SubtitleCardState(
             color = habit.color,
             frequency = habit.frequency,
+            schedule = habit.schedule,
             isNumerical = habit.isNumerical,
             question = habit.question,
             reminder = habit.reminder,

@@ -240,4 +240,37 @@
     <string name="pref_midnight_delay_description">Wait until 3:00 AM to show a new day. Useful if you typically go to sleep after midnight. Requires app restart.</string>
     <string name="pref_animations_title">Disable animations</string>
     <string name="pref_animations_description">Disable confetti animation after adding a checkmark.</string>
+
+    <!-- Extended frequency types -->
+    <string name="freq_type_simple">Simple</string>
+    <string name="freq_type_time_window">Time window</string>
+    <string name="freq_type_pattern">Custom pattern</string>
+    <string name="x_times_between_hours">%1$d times between %2$s and %3$s</string>
+    <string name="every_x_min">Every %d min</string>
+    <string name="frequency_type">Frequency type</string>
+    <string name="time_window_count">Times per day</string>
+    <string name="time_window_start">Start time</string>
+    <string name="time_window_end">End time</string>
+    <string name="interval">Interval: %s</string>
+    <string name="pattern_schedule">Custom pattern</string>
+    <string name="add_segment">+ Add segment</string>
+    <string name="segment_x_times_per_y_days">%1$d times per %2$d days</string>
+    <string name="segment_for_x_days">for %d days</string>
+    <string name="segment_then_stop">then stop</string>
+    <string name="pattern_start_date">Start date</string>
+    <string name="reminder_time_label">Reminder time</string>
+    <string name="reminder_enabled">Reminder: on</string>
+    <string name="reminder_disabled">Reminder: off</string>
+    <string name="select_frequency_type">Select frequency type</string>
+    <string name="segment_header">Phase %d</string>
+    <string name="segment_times">times</string>
+    <string name="segment_times_per">times per</string>
+    <string name="segment_per">per</string>
+    <string name="segment_days">days</string>
+    <string name="segment_duration_days">duration (days, 0 = forever)</string>
+    <string name="remove_segment">Remove</string>
+    <string name="pattern_reminder_time">Reminder time</string>
+    <string name="period_day">day</string>
+    <string name="period_week">week</string>
+    <string name="period_month">month</string>
 </resources>
