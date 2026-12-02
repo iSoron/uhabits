@@ -20,6 +20,7 @@
 package org.isoron.uhabits.activities.habits.edit
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Resources
 import android.os.Bundle
@@ -35,17 +36,20 @@ import androidx.fragment.app.DialogFragment
 import com.android.datetimepicker.time.RadialPickerLayout
 import com.android.datetimepicker.time.TimePickerDialog
 import org.isoron.platform.gui.toInt
+import org.isoron.platform.time.getToday
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
 import org.isoron.uhabits.activities.AndroidThemeSwitcher
 import org.isoron.uhabits.activities.common.dialogs.ColorPickerDialogFactory
 import org.isoron.uhabits.activities.common.dialogs.FrequencyPickerDialog
+import org.isoron.uhabits.activities.common.dialogs.TimeWindowPickerDialog
 import org.isoron.uhabits.activities.common.dialogs.WeekdayPickerDialog
 import org.isoron.uhabits.core.commands.CommandRunner
 import org.isoron.uhabits.core.commands.CreateHabitCommand
 import org.isoron.uhabits.core.commands.EditHabitCommand
 import org.isoron.uhabits.core.models.Frequency
 import org.isoron.uhabits.core.models.Habit
+import org.isoron.uhabits.core.models.HabitSchedule
 import org.isoron.uhabits.core.models.HabitType
 import org.isoron.uhabits.core.models.NumericalHabitType
 import org.isoron.uhabits.core.models.PaletteColor
@@ -80,12 +84,32 @@ class EditHabitActivity : AppCompatActivity() {
     var unit = ""
     var color = PaletteColor(11)
     var androidColor = 0
+
+    // Simple frequency
     var freqNum = 1
     var freqDen = 1
+
+    // Reminder (Simple type: hour/min; new types: hour=-1 means "on, time from schedule")
     var reminderHour = -1
     var reminderMin = -1
     var reminderDays: WeekdayList = WeekdayList.EVERY_DAY
+
     var targetType = NumericalHabitType.AT_LEAST
+
+    // Extended schedule state
+    var scheduleType: Int = HabitSchedule.TYPE_SIMPLE
+
+    // Time-window schedule state
+    var freqWindowCount: Int = 3
+    var freqWindowStartHour: Int = 9
+    var freqWindowStartMin: Int = 0
+    var freqWindowEndHour: Int = 21
+    var freqWindowEndMin: Int = 0
+
+    // Pattern schedule state
+    var patternSegNums: IntArray = intArrayOf(1)
+    var patternSegDens: IntArray = intArrayOf(1)
+    var patternSegDurs: IntArray = intArrayOf(7)
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -106,8 +130,6 @@ class EditHabitActivity : AppCompatActivity() {
             val habit = component.habitList.getById(habitId)!!
             habitType = habit.type
             color = habit.color
-            freqNum = habit.frequency.numerator
-            freqDen = habit.frequency.denominator
             targetType = habit.targetType
             habit.reminder?.let {
                 reminderHour = it.hour
@@ -120,6 +142,28 @@ class EditHabitActivity : AppCompatActivity() {
             binding.categoryInput.setText(habit.category)
             binding.unitInput.setText(habit.unit)
             binding.targetInput.setText(habit.targetValue.toString())
+
+            when (val sched = habit.schedule) {
+                is HabitSchedule.TimeWindow -> {
+                    scheduleType = HabitSchedule.TYPE_TIME_WINDOW
+                    freqWindowCount = sched.count
+                    freqWindowStartHour = sched.startHour
+                    freqWindowStartMin = sched.startMin
+                    freqWindowEndHour = sched.endHour
+                    freqWindowEndMin = sched.endMin
+                }
+                is HabitSchedule.Pattern -> {
+                    scheduleType = HabitSchedule.TYPE_PATTERN
+                    patternSegNums = sched.segments.map { it.freqNum }.toIntArray()
+                    patternSegDens = sched.segments.map { it.freqDen }.toIntArray()
+                    patternSegDurs = sched.segments.map { it.durationDays }.toIntArray()
+                }
+                null -> {
+                    scheduleType = HabitSchedule.TYPE_SIMPLE
+                    freqNum = habit.frequency.numerator
+                    freqDen = habit.frequency.denominator
+                }
+            }
         } else {
             habitType = HabitType.fromInt(intent.getIntExtra("habitType", HabitType.YES_NO.value))
         }
@@ -133,6 +177,15 @@ class EditHabitActivity : AppCompatActivity() {
             reminderHour = state.getInt("reminderHour")
             reminderMin = state.getInt("reminderMin")
             reminderDays = WeekdayList(state.getInt("reminderDays"))
+            scheduleType = state.getInt("scheduleType", HabitSchedule.TYPE_SIMPLE)
+            freqWindowCount = state.getInt("freqWindowCount", 3)
+            freqWindowStartHour = state.getInt("freqWindowStartHour", 9)
+            freqWindowStartMin = state.getInt("freqWindowStartMin", 0)
+            freqWindowEndHour = state.getInt("freqWindowEndHour", 21)
+            freqWindowEndMin = state.getInt("freqWindowEndMin", 0)
+            patternSegNums = state.getIntArray("patternSegNums") ?: intArrayOf(1)
+            patternSegDens = state.getIntArray("patternSegDens") ?: intArrayOf(1)
+            patternSegDurs = state.getIntArray("patternSegDurs") ?: intArrayOf(7)
         }
 
         updateColors()
@@ -166,15 +219,7 @@ class EditHabitActivity : AppCompatActivity() {
         }
 
         populateFrequency()
-        binding.booleanFrequencyPicker.setOnClickListener {
-            val picker = FrequencyPickerDialog(freqNum, freqDen)
-            picker.onFrequencyPicked = { num, den ->
-                freqNum = num
-                freqDen = den
-                populateFrequency()
-            }
-            picker.dismissCurrentAndShow(supportFragmentManager, "frequencyPicker")
-        }
+        binding.booleanFrequencyPicker.setOnClickListener { showScheduleTypePicker() }
 
         populateTargetType()
         binding.targetTypePicker.setOnClickListener {
@@ -213,36 +258,10 @@ class EditHabitActivity : AppCompatActivity() {
         }
 
         populateReminder()
-        binding.reminderTimePicker.setOnClickListener {
-            val currentHour = if (reminderHour >= 0) reminderHour else 8
-            val currentMin = if (reminderMin >= 0) reminderMin else 0
-            val is24HourMode = DateFormat.is24HourFormat(this)
-            val dialog = TimePickerDialog.newInstance(
-                object : TimePickerDialog.OnTimeSetListener {
-                    override fun onTimeSet(view: RadialPickerLayout?, hourOfDay: Int, minute: Int) {
-                        reminderHour = hourOfDay
-                        reminderMin = minute
-                        populateReminder()
-                    }
-
-                    override fun onTimeCleared(view: RadialPickerLayout?) {
-                        reminderHour = -1
-                        reminderMin = -1
-                        reminderDays = WeekdayList.EVERY_DAY
-                        populateReminder()
-                    }
-                },
-                currentHour,
-                currentMin,
-                is24HourMode,
-                androidColor
-            )
-            dialog.dismissCurrentAndShow(supportFragmentManager, "timePicker")
-        }
+        binding.reminderTimePicker.setOnClickListener { onReminderTimePickerClick() }
 
         binding.reminderDatePicker.setOnClickListener {
             val dialog = WeekdayPickerDialog()
-
             dialog.setListener { days: WeekdayList ->
                 reminderDays = days
                 if (reminderDays.isEmpty) reminderDays = WeekdayList.EVERY_DAY
@@ -261,6 +280,104 @@ class EditHabitActivity : AppCompatActivity() {
         }
     }
 
+    private fun showScheduleTypePicker() {
+        val builder = AlertDialog.Builder(this)
+        builder.setTitle(R.string.select_frequency_type)
+        val items = arrayOf(
+            getString(R.string.freq_type_simple),
+            getString(R.string.freq_type_time_window),
+            getString(R.string.freq_type_pattern)
+        )
+        builder.setItems(items) { _, which ->
+            when (which) {
+                HabitSchedule.TYPE_SIMPLE -> showSimpleFrequencyPicker()
+                HabitSchedule.TYPE_TIME_WINDOW -> showTimeWindowPicker()
+                HabitSchedule.TYPE_PATTERN -> showPatternPicker()
+            }
+        }
+        builder.show()
+    }
+
+    private fun showSimpleFrequencyPicker() {
+        val picker = FrequencyPickerDialog(freqNum, freqDen)
+        picker.onFrequencyPicked = { num, den ->
+            scheduleType = HabitSchedule.TYPE_SIMPLE
+            freqNum = num
+            freqDen = den
+            populateFrequency()
+            populateReminder()
+        }
+        picker.dismissCurrentAndShow(supportFragmentManager, "frequencyPicker")
+    }
+
+    private fun showTimeWindowPicker() {
+        val picker = TimeWindowPickerDialog(
+            freqWindowCount, freqWindowStartHour, freqWindowStartMin,
+            freqWindowEndHour, freqWindowEndMin
+        )
+        picker.onSchedulePicked = { tw ->
+            scheduleType = HabitSchedule.TYPE_TIME_WINDOW
+            freqWindowCount = tw.count
+            freqWindowStartHour = tw.startHour
+            freqWindowStartMin = tw.startMin
+            freqWindowEndHour = tw.endHour
+            freqWindowEndMin = tw.endMin
+            // If reminder was off, default to on for new schedule types
+            if (reminderHour < 0) {
+                reminderHour = -1  // keep "off" convention, user must enable
+            }
+            populateFrequency()
+            populateReminder()
+        }
+        picker.dismissCurrentAndShow(supportFragmentManager, "timeWindowPicker")
+    }
+
+    private fun showPatternPicker() {
+        val intent = Intent(this, PatternPickerActivity::class.java)
+        intent.putExtra(PatternPickerActivity.EXTRA_SEG_NUMS, patternSegNums)
+        intent.putExtra(PatternPickerActivity.EXTRA_SEG_DENS, patternSegDens)
+        intent.putExtra(PatternPickerActivity.EXTRA_SEG_DURS, patternSegDurs)
+        @Suppress("DEPRECATION")
+        startActivityForResult(intent, PatternPickerActivity.REQUEST_CODE)
+    }
+
+    @Suppress("DEPRECATION")
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == PatternPickerActivity.REQUEST_CODE && resultCode == RESULT_OK && data != null) {
+            scheduleType = HabitSchedule.TYPE_PATTERN
+            patternSegNums = data.getIntArrayExtra(PatternPickerActivity.EXTRA_SEG_NUMS) ?: intArrayOf(1)
+            patternSegDens = data.getIntArrayExtra(PatternPickerActivity.EXTRA_SEG_DENS) ?: intArrayOf(1)
+            patternSegDurs = data.getIntArrayExtra(PatternPickerActivity.EXTRA_SEG_DURS) ?: intArrayOf(7)
+            populateFrequency()
+            populateReminder()
+        }
+    }
+
+    private fun onReminderTimePickerClick() {
+        val currentHour = if (reminderHour >= 0) reminderHour else 8
+        val currentMin = if (reminderMin >= 0) reminderMin else 0
+        val is24HourMode = DateFormat.is24HourFormat(this)
+        val dialog = TimePickerDialog.newInstance(
+            object : TimePickerDialog.OnTimeSetListener {
+                override fun onTimeSet(view: RadialPickerLayout?, hourOfDay: Int, minute: Int) {
+                    reminderHour = hourOfDay
+                    reminderMin = minute
+                    populateReminder()
+                }
+                override fun onTimeCleared(view: RadialPickerLayout?) {
+                    reminderHour = -1
+                    reminderMin = -1
+                    reminderDays = WeekdayList.EVERY_DAY
+                    populateReminder()
+                }
+            },
+            currentHour, currentMin, is24HourMode, androidColor
+        )
+        dialog.dismissCurrentAndShow(supportFragmentManager, "timePicker")
+    }
+
     private fun save() {
         val component = (application as HabitsApplication).component
         val habit = component.modelFactory.buildHabit()
@@ -276,13 +393,47 @@ class EditHabitActivity : AppCompatActivity() {
         habit.description = binding.notesInput.text.trim().toString()
         habit.category = binding.categoryInput.text.trim().toString()
         habit.color = color
-        if (reminderHour >= 0) {
-            habit.reminder = Reminder(reminderHour, reminderMin, reminderDays)
-        } else {
-            habit.reminder = null
+
+        when (scheduleType) {
+            HabitSchedule.TYPE_TIME_WINDOW -> {
+                val tw = HabitSchedule.TimeWindow(
+                    freqWindowCount, freqWindowStartHour, freqWindowStartMin,
+                    freqWindowEndHour, freqWindowEndMin
+                )
+                habit.schedule = tw
+                habit.frequency = tw.toFrequency()
+                habit.reminder = if (reminderHour == -2)
+                    Reminder(-1, -1, reminderDays)
+                else null
+            }
+            HabitSchedule.TYPE_PATTERN -> {
+                val segs = patternSegNums.indices.map { i ->
+                    HabitSchedule.Pattern.Segment(
+                        freqNum = patternSegNums[i],
+                        freqDen = patternSegDens[i],
+                        durationDays = patternSegDurs[i]
+                    )
+                }
+                val today = getToday()
+                val pattern = HabitSchedule.Pattern(
+                    segments = segs,
+                    startDaysSince2000 = today.daysSince2000
+                )
+                habit.schedule = pattern
+                habit.frequency = pattern.toFrequency()
+                habit.reminder = if (reminderHour == -2)
+                    Reminder(-1, -1, reminderDays)
+                else null
+            }
+            else -> {
+                habit.schedule = null
+                habit.frequency = Frequency(freqNum, freqDen)
+                habit.reminder = if (reminderHour >= 0)
+                    Reminder(reminderHour, reminderMin, reminderDays)
+                else null
+            }
         }
 
-        habit.frequency = Frequency(freqNum, freqDen)
         if (habitType == HabitType.NUMERICAL) {
             habit.targetValue = binding.targetInput.text.toString().toDouble()
             habit.targetType = targetType
@@ -291,17 +442,9 @@ class EditHabitActivity : AppCompatActivity() {
         habit.type = habitType
 
         val command = if (habitId >= 0) {
-            EditHabitCommand(
-                component.habitList,
-                habitId,
-                habit
-            )
+            EditHabitCommand(component.habitList, habitId, habit)
         } else {
-            CreateHabitCommand(
-                component.modelFactory,
-                component.habitList,
-                habit
-            )
+            CreateHabitCommand(component.modelFactory, component.habitList, habit)
         }
         component.commandRunner.run(command)
         finish()
@@ -323,22 +466,57 @@ class EditHabitActivity : AppCompatActivity() {
     }
 
     private fun populateReminder() {
-        if (reminderHour < 0) {
-            binding.reminderTimePicker.text = getString(R.string.reminder_off)
-            binding.reminderDatePicker.visibility = View.GONE
-            binding.reminderDivider.visibility = View.GONE
-        } else {
-            val time = formatTime(this, reminderHour, reminderMin)
-            binding.reminderTimePicker.text = time
-            binding.reminderDatePicker.visibility = View.VISIBLE
-            binding.reminderDivider.visibility = View.VISIBLE
-            binding.reminderDatePicker.text = reminderDays.toFormattedString(this)
+        when (scheduleType) {
+            HabitSchedule.TYPE_SIMPLE -> {
+                binding.reminderTimePicker.visibility = View.VISIBLE
+                binding.reminderToggleRow.visibility = View.GONE
+                if (reminderHour < 0) {
+                    binding.reminderTimePicker.text = getString(R.string.reminder_off)
+                    binding.reminderDatePicker.visibility = View.GONE
+                    binding.reminderDivider.visibility = View.GONE
+                } else {
+                    val time = formatTime(this, reminderHour, reminderMin)
+                    binding.reminderTimePicker.text = time
+                    binding.reminderDatePicker.visibility = View.VISIBLE
+                    binding.reminderDivider.visibility = View.VISIBLE
+                    binding.reminderDatePicker.text = reminderDays.toFormattedString(this)
+                }
+            }
+            else -> {
+                binding.reminderTimePicker.visibility = View.GONE
+                binding.reminderToggleRow.visibility = View.VISIBLE
+                binding.reminderDatePicker.visibility = View.GONE
+                binding.reminderDivider.visibility = View.GONE
+                val isOn = (reminderHour == -2)
+                binding.reminderToggle.setOnCheckedChangeListener(null)
+                binding.reminderToggle.isChecked = isOn
+                binding.reminderToggle.setOnCheckedChangeListener { _, checked ->
+                    reminderHour = if (checked) -2 else -1
+                }
+            }
         }
     }
 
     @SuppressLint("StringFormatMatches")
     private fun populateFrequency() {
-        binding.booleanFrequencyPicker.text = formatFrequency(freqNum, freqDen, resources)
+        when (scheduleType) {
+            HabitSchedule.TYPE_TIME_WINDOW -> {
+                val tw = HabitSchedule.TimeWindow(
+                    freqWindowCount, freqWindowStartHour, freqWindowStartMin,
+                    freqWindowEndHour, freqWindowEndMin
+                )
+                val start = formatTime(this, freqWindowStartHour, freqWindowStartMin) ?: "?"
+                val end = formatTime(this, freqWindowEndHour, freqWindowEndMin) ?: "?"
+                binding.booleanFrequencyPicker.text =
+                    getString(R.string.x_times_between_hours, freqWindowCount, start, end)
+            }
+            HabitSchedule.TYPE_PATTERN -> {
+                binding.booleanFrequencyPicker.text = getString(R.string.pattern_schedule)
+            }
+            else -> {
+                binding.booleanFrequencyPicker.text = formatFrequency(freqNum, freqDen, resources)
+            }
+        }
         binding.numericalFrequencyPicker.text = when (freqDen) {
             1 -> getString(R.string.every_day)
             7 -> getString(R.string.every_week)
@@ -380,6 +558,15 @@ class EditHabitActivity : AppCompatActivity() {
             putInt("reminderHour", reminderHour)
             putInt("reminderMin", reminderMin)
             putInt("reminderDays", reminderDays.toInteger())
+            putInt("scheduleType", scheduleType)
+            putInt("freqWindowCount", freqWindowCount)
+            putInt("freqWindowStartHour", freqWindowStartHour)
+            putInt("freqWindowStartMin", freqWindowStartMin)
+            putInt("freqWindowEndHour", freqWindowEndHour)
+            putInt("freqWindowEndMin", freqWindowEndMin)
+            putIntArray("patternSegNums", patternSegNums)
+            putIntArray("patternSegDens", patternSegDens)
+            putIntArray("patternSegDurs", patternSegDurs)
         }
     }
 }
