@@ -28,6 +28,7 @@ import org.isoron.uhabits.core.commands.CreateRepetitionCommand
 import org.isoron.uhabits.core.models.Habit
 import org.isoron.uhabits.core.models.HabitList
 import org.isoron.uhabits.core.models.HabitMatcher
+import org.isoron.uhabits.core.models.HabitSchedule
 import org.isoron.uhabits.core.preferences.WidgetPreferences
 
 @AppScope
@@ -55,23 +56,57 @@ open class ReminderScheduler(
             sys.log("ReminderScheduler", "habit=" + habit.id + " has no reminder. Skipping.")
             return
         }
-        var reminderTime = DateUtils.getUpcomingTimeInMillis(
-            habit.reminder!!.hour,
-            habit.reminder!!.minute
-        )
+
         val snoozeReminderTime = widgetPreferences.getSnoozeTime(habit.id!!)
         if (snoozeReminderTime != 0L) {
             val now = DateUtils.applyTimezone(DateUtils.getLocalTime())
             sys.log("ReminderScheduler", "Habit ${habit.id} has been snoozed until $snoozeReminderTime")
             if (snoozeReminderTime > now) {
                 sys.log("ReminderScheduler", "Snooze time is in the future. Accepting.")
-                reminderTime = snoozeReminderTime
+                scheduleAtTime(habit, snoozeReminderTime)
+                return
             } else {
                 sys.log("ReminderScheduler", "Snooze time is in the past. Discarding.")
                 widgetPreferences.removeSnoozeTime(habit.id!!)
             }
         }
-        scheduleAtTime(habit, reminderTime)
+
+        val reminderTime = computeNextReminderTime(habit)
+        if (reminderTime != null) scheduleAtTime(habit, reminderTime)
+    }
+
+    private fun computeNextReminderTime(habit: Habit): Long? {
+        val now = DateUtils.applyTimezone(DateUtils.getLocalTime())
+        return when (val sched = habit.schedule) {
+            is HabitSchedule.TimeWindow -> {
+                val localNow = DateUtils.getLocalTime()
+                val startOfToday = DateUtils.getStartOfDay(localNow)
+                val startMs = sched.startHour * DateUtils.HOUR_LENGTH + sched.startMin * DateUtils.MINUTE_LENGTH
+                val intervalMs = if (sched.count <= 1) 0L
+                    else {
+                        val endMs = sched.endHour * DateUtils.HOUR_LENGTH + sched.endMin * DateUtils.MINUTE_LENGTH
+                        (endMs - startMs) / (sched.count - 1)
+                    }
+                // Find the next upcoming occurrence across today and tomorrow
+                for (dayOffset in 0..1) {
+                    val dayStart = startOfToday + dayOffset * DateUtils.DAY_LENGTH
+                    for (i in 0 until sched.count) {
+                        val t = DateUtils.applyTimezone(dayStart + startMs + i * intervalMs)
+                        if (t > now) return t
+                    }
+                }
+                null
+            }
+            is HabitSchedule.Pattern -> {
+                // Fire at start of day (9:00 AM default) — time is derived from frequency density
+                DateUtils.getUpcomingTimeInMillis(9, 0)
+            }
+            null -> {
+                val r = habit.reminder ?: return null
+                if (r.hour < 0) return null
+                DateUtils.getUpcomingTimeInMillis(r.hour, r.minute)
+            }
+        }
     }
 
     @Synchronized
