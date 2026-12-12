@@ -20,6 +20,7 @@ package org.isoron.uhabits.core.ui
 
 import me.tatarka.inject.annotations.Inject
 import org.isoron.platform.time.LocalDate
+import org.isoron.platform.time.getToday
 import org.isoron.uhabits.core.AppScope
 import org.isoron.uhabits.core.commands.Command
 import org.isoron.uhabits.core.commands.CommandRunner
@@ -48,8 +49,8 @@ open class NotificationTray(
 
     override fun onCommandFinished(command: Command) {
         if (command is CreateRepetitionCommand) {
-            val (_, habit) = command
-            cancel(habit)
+            val (_, habit, date) = command
+            if (date == (active[habit]?.date ?: getToday())) cancel(habit)
         }
         if (command is DeleteHabitsCommand) {
             val (_, deleted) = command
