@@ -136,6 +136,13 @@
                 android:title="@string/import_data"
                 app:iconSpaceReserved="false" />
 
+        <SwitchPreferenceCompat
+                android:key="weeklyBackup"
+                android:persistent="false"
+                android:title="@string/weekly_backup"
+                android:summary="@string/weekly_backup_summary"
+                app:iconSpaceReserved="false" />
+
         <Preference
                 android:key="publicBackupFolder"
                 android:title="@string/select_public_backup_folder"

@@ -134,7 +134,7 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
 
         taskRunner.run {
             try {
-                AutoBackup(this@ListHabitsActivity).run()
+                AutoBackup(applicationContext).run()
                 appComponent.widgetUpdater.updateWidgets()
             } catch (e: Exception) {
                 Log.e("ListHabitActivity", "TaskRunner failed", e)
