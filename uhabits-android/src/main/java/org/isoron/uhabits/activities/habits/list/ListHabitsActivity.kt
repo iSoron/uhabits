@@ -40,7 +40,6 @@ import org.isoron.uhabits.core.tasks.TaskRunner
 import org.isoron.uhabits.core.ui.ThemeSwitcher.Companion.THEME_DARK
 import org.isoron.uhabits.core.utils.MidnightTimer
 import org.isoron.uhabits.database.AutoBackup
-import org.isoron.uhabits.database.WeeklyBackupService
 import org.isoron.uhabits.inject.HabitsActivityComponent
 import org.isoron.uhabits.inject.HabitsApplicationComponent
 import org.isoron.uhabits.inject.create
@@ -135,9 +134,7 @@ class ListHabitsActivity : AppCompatActivity(), Preferences.Listener {
 
         taskRunner.run {
             try {
-                if (!WeeklyBackupService.isScheduled(applicationContext)) {
-                    AutoBackup(applicationContext).run()
-                }
+                AutoBackup(applicationContext).run()
                 appComponent.widgetUpdater.updateWidgets()
             } catch (e: Exception) {
                 Log.e("ListHabitActivity", "TaskRunner failed", e)
