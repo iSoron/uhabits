@@ -8,6 +8,7 @@
 - Add habit search that filters by name, question and notes (@I-Dont-Remember, #2338)
 - Add archive and unarchive actions on the habit statistics page (@KyleSCraig, #2194)
 - Add option to select a public folder for automatic backups via SAF (@MihanEntalpo, #2209)
+- Schedule weekly backups that run even when Loop is closed.
 - Allow adding newlines to the habit name field (@powerjungle, #2137)
 
 ### Changed

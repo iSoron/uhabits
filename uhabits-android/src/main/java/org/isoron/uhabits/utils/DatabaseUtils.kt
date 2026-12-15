@@ -64,10 +64,12 @@ object DatabaseUtils {
         val date = dateFormat.format(System.currentTimeMillis())
         val filename = "${dir.absolutePath}/Loop Habits Backup $date.db"
         Log.i("DatabaseUtils", "Writing: $filename")
-        val db = getDatabaseFile(context)
-        val dbCopy = File(filename)
-        db.copyTo(dbCopy)
-        return dbCopy.absolutePath
+        val snapshot = createSnapshot(context, dir)
+        if (!snapshot.renameTo(File(filename))) {
+            snapshot.delete()
+            throw IOException("Unable to publish backup")
+        }
+        return filename
     }
 
     @JvmStatic
@@ -75,16 +77,42 @@ object DatabaseUtils {
     fun saveDatabaseCopy(context: Context, dir: DocumentFile): String {
         val dateFormat: SimpleDateFormat = getBackupDateFormat()
         val date = dateFormat.format(System.currentTimeMillis())
-        val file = dir.createFile("application/octet-stream", "Loop Habits Backup $date.db")
-            ?: throw IOException("Unable to create backup file")
-        Log.i("DatabaseUtils", "Writing: ${file.uri}")
-        val db = getDatabaseFile(context)
-        FileInputStream(db).use { input ->
-            context.contentResolver.openOutputStream(file.uri)?.use { output ->
-                input.copyTo(output)
+        val snapshot = createSnapshot(context, context.cacheDir)
+        try {
+            val file = dir.createFile("application/octet-stream", "Loop Habits Backup $date.db")
+                ?: throw IOException("Unable to create backup file")
+            try {
+                val stream = context.contentResolver.openOutputStream(file.uri)
+                    ?: throw IOException("Unable to open backup file")
+                stream.use { output ->
+                    FileInputStream(snapshot).use { it.copyTo(output) }
+                }
+                return file.uri.toString()
+            } catch (e: Exception) {
+                file.delete()
+                throw e
             }
+        } finally {
+            snapshot.delete()
         }
-        return file.uri.toString()
+    }
+
+    // Block SQLite writes only for the local copy, never while uploading to a provider.
+    private fun createSnapshot(context: Context, dir: File): File {
+        val db = openDatabase()
+        val snapshot = File.createTempFile("loop-", ".tmp", dir)
+        try {
+            db.beginTransaction()
+            try {
+                getDatabaseFile(context).copyTo(snapshot, overwrite = true)
+            } finally {
+                db.endTransaction()
+            }
+            return snapshot
+        } catch (e: Exception) {
+            snapshot.delete()
+            throw e
+        }
     }
 
     fun openDatabase(): SQLiteDatabase {

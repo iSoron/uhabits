@@ -28,6 +28,7 @@ import org.isoron.platform.time.DateUtils
 import org.isoron.uhabits.AndroidDirFinder
 import org.isoron.uhabits.utils.DatabaseUtils
 import java.io.File
+import java.io.IOException
 
 class AutoBackup(private val context: Context) {
 
@@ -44,13 +45,12 @@ class AutoBackup(private val context: Context) {
             } else {
                 DocumentFile.fromFile(File(uri.path!!))
             }
-            if (dir != null) {
-                runInPublicDir(dir, keep)
-                return
-            }
+            runInPublicDir(dir ?: throw IOException("Backup folder unavailable"), keep)
+            return
         }
 
-        val basedir = AndroidDirFinder(context).getFilesDir("Backups") ?: return
+        val basedir = AndroidDirFinder(context).getFilesDir("Backups")
+            ?: throw IOException("Backup storage unavailable")
         runInPrivateDir(basedir, keep)
     }
 
