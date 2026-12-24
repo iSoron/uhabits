@@ -19,8 +19,17 @@
 
 package org.isoron.uhabits.acceptance
 
+import android.app.PendingIntent
+import android.app.PendingIntent.FLAG_IMMUTABLE
+import android.app.PendingIntent.FLAG_NO_CREATE
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build.VERSION.SDK_INT
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.LargeTest
 import org.isoron.uhabits.BaseUserInterfaceTest
+import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.acceptance.steps.CommonSteps.clickText
 import org.isoron.uhabits.acceptance.steps.CommonSteps.launchApp
 import org.isoron.uhabits.acceptance.steps.CommonSteps.longClickText
@@ -36,12 +45,29 @@ import org.isoron.uhabits.acceptance.steps.exportFullBackup
 import org.isoron.uhabits.acceptance.steps.importBackupFromDownloadFolder
 import org.isoron.uhabits.acceptance.steps.selectPublicBackupFolder
 import org.isoron.uhabits.acceptance.steps.verifyBackupInDownloadFolder
+import org.isoron.uhabits.core.models.Habit
+import org.isoron.uhabits.core.models.Reminder
+import org.isoron.uhabits.core.models.WeekdayList
+import org.isoron.uhabits.receivers.ReminderReceiver
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 @LargeTest
 class BackupTest : BaseUserInterfaceTest() {
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+
+    private val habitList
+        get() = (context.applicationContext as HabitsApplication).component.habitList
+
     @Test
     fun shouldExportAndImportBackup() {
+        if (SDK_INT >= 33) {
+            device.executeShellCommand("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
+        }
+        val original = habitList.first { it.name == "Wake up early" }
+        original.reminder = Reminder(8, 30, WeekdayList.EVERY_DAY)
+        habitList.update(original)
+
         launchApp()
         clearDownloadFolder()
         clearBackupFolder()
@@ -53,6 +79,9 @@ class BackupTest : BaseUserInterfaceTest() {
         verifyDoesNotDisplayText("Wake up early")
         importBackupFromDownloadFolder()
         verifyDisplaysText("Wake up early")
+
+        val imported = habitList.first { it.name == "Wake up early" }
+        assertNotNull(findReminderIntent(imported))
     }
 
     @Test
@@ -65,4 +94,18 @@ class BackupTest : BaseUserInterfaceTest() {
         verifyBackupInDownloadFolder()
         clearPublicBackupFolderSelection()
     }
+
+    /**
+     * Returns the intent used by the reminder alarm of the given habit, or null if there is none.
+     */
+    private fun findReminderIntent(habit: Habit): PendingIntent? =
+        PendingIntent.getBroadcast(
+            context,
+            (habit.id!! % Integer.MAX_VALUE).toInt() + 1,
+            Intent(context, ReminderReceiver::class.java).apply {
+                action = ReminderReceiver.ACTION_SHOW_REMINDER
+                data = Uri.parse(habit.uriString)
+            },
+            FLAG_IMMUTABLE or FLAG_NO_CREATE
+        )
 }
