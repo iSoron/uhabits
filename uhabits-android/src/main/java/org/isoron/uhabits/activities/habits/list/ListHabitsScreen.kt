@@ -387,6 +387,7 @@ class ListHabitsScreen(
                 when (result) {
                     ImportDataTask.SUCCESS -> {
                         refresh()
+                        (activity as ListHabitsActivity).setupReminders()
                         activity.showMessage(activity.resources.getString(R.string.habits_imported))
                     }
 
