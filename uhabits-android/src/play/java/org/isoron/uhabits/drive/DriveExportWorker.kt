@@ -27,13 +27,14 @@ import kotlinx.coroutines.withContext
 import org.isoron.uhabits.HabitsApplication
 import org.isoron.uhabits.R
 import org.isoron.uhabits.core.io.HabitsCSVExporter
-import java.time.LocalDate
+import java.io.ByteArrayOutputStream
+import java.nio.charset.StandardCharsets
 
 /**
  * WorkManager worker that exports habits to Google Drive as
- * `LoopHabitTracker/exports/habits-YYYY-MM-DD.zip` and `latest.zip`
- * containing `Habits.csv`, `Checkmarks.csv`, and `Scores.csv`
- * using the same CSV schema produced by manual export (`HabitsCSVExporter`).
+ * `LoopHabitTracker/exports/Habits.csv`, `Checkmarks.csv`, and `Scores.csv`
+ * using the same CSV schema produced by manual export (`HabitsCSVExporter`),
+ * deleting any previous exports so only the latest today's run remains.
  */
 class DriveExportWorker(
     appContext: Context,
@@ -55,18 +56,31 @@ class DriveExportWorker(
             return@withContext Result.failure()
         }
 
-        val zipBytes = try {
+        val csvFiles = try {
             val app = applicationContext as HabitsApplication
             val habitList = app.component.habitList
-            HabitsCSVExporter(habitList, habitList.toList()).writeSummaryArchive()
+            val exporter = HabitsCSVExporter(habitList, habitList.toList())
+            listOf(
+                DriveExportConstants.HABITS_CSV_FILENAME to exporter.writeHabitsCSV().toByteArray(StandardCharsets.UTF_8),
+                DriveExportConstants.CHECKMARKS_CSV_FILENAME to exporter.writeCheckmarksCSV().toByteArray(StandardCharsets.UTF_8),
+                DriveExportConstants.SCORES_CSV_FILENAME to exporter.writeScoresCSV().toByteArray(StandardCharsets.UTF_8)
+            )
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to generate CSV archive for Drive export", e)
+            Log.e(TAG, "Failed to generate CSV files for Drive export", e)
             val message = e.message ?: applicationContext.getString(R.string.drive_export_error_no_habits)
             prefs.recordError(message, nowMillis, attempt)
             return@withContext Result.failure()
         }
 
-        val contentHash = DriveExportHash.sha256Hex(zipBytes)
+        val combinedBytes = ByteArrayOutputStream().apply {
+            for ((name, bytes) in csvFiles) {
+                write(name.toByteArray(StandardCharsets.UTF_8))
+                write(0)
+                write(bytes)
+                write(0)
+            }
+        }.toByteArray()
+        val contentHash = DriveExportHash.sha256Hex(combinedBytes)
         if (!forceUpload && prefs.skipIfUnchanged && contentHash == prefs.lastContentHash) {
             Log.i(TAG, "Skipping Drive CSV export: content unchanged")
             prefs.recordSkipped(nowMillis)
@@ -78,13 +92,17 @@ class DriveExportWorker(
             val accessToken = authProvider.getAccessTokenBlocking(prefs.accountEmail)
             val driveClient = GoogleDriveApiClient(accessToken)
             val exportsFolderId = driveClient.ensureExportFolderPath()
-            val datedFilename = DriveExportConstants.datedFilename(LocalDate.now())
 
-            driveClient.upsertZipFile(exportsFolderId, datedFilename, zipBytes)
-            driveClient.upsertZipFile(exportsFolderId, DriveExportConstants.LATEST_FILENAME, zipBytes)
+            for ((fileName, bytes) in csvFiles) {
+                driveClient.upsertCsvFile(exportsFolderId, fileName, bytes)
+            }
+            driveClient.deleteOtherFilesInFolder(
+                exportsFolderId,
+                DriveExportConstants.EXPORT_CSV_FILENAMES.toSet()
+            )
 
             prefs.recordSuccess(nowMillis, contentHash)
-            Log.i(TAG, "Exported $datedFilename and latest.zip to Google Drive")
+            Log.i(TAG, "Exported ${DriveExportConstants.EXPORT_CSV_FILENAMES.joinToString()} to Google Drive")
             Result.success()
         } catch (e: DriveUploadException) {
             Log.w(TAG, "Drive CSV export failed (attempt=$attempt, retryable=${e.isRetryable})", e)

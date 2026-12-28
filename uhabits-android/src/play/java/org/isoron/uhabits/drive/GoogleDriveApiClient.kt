@@ -52,16 +52,45 @@ class GoogleDriveApiClient(private val accessToken: String) {
         )
     }
 
+    fun upsertCsvFile(folderId: String, fileName: String, content: ByteArray) {
+        upsertFile(folderId, fileName, DriveExportConstants.CSV_MIME_TYPE, content)
+    }
+
     fun upsertZipFile(folderId: String, fileName: String, content: ByteArray) {
+        upsertFile(folderId, fileName, DriveExportConstants.ZIP_MIME_TYPE, content)
+    }
+
+    fun upsertFile(folderId: String, fileName: String, mimeType: String, content: ByteArray) {
         val existingId = findItemId(
             name = fileName,
             parentId = folderId,
             mimeType = null
         )
         if (existingId != null) {
-            updateFileMedia(existingId, content)
+            updateFileMedia(existingId, mimeType, content)
         } else {
-            createMultipartZipFile(folderId, fileName, content)
+            createMultipartFile(folderId, fileName, mimeType, content)
+        }
+    }
+
+    fun deleteOtherFilesInFolder(folderId: String, keepFileNames: Set<String>) {
+        val query = listOf(
+            "'${escapeQueryValue(folderId)}' in parents",
+            "trashed = false",
+            "mimeType != '${escapeQueryValue(DriveExportConstants.FOLDER_MIME_TYPE)}'"
+        ).joinToString(" and ")
+        val encodedQuery = URLEncoder.encode(query, "UTF-8")
+        val url = "$DRIVE_API_BASE/files?q=$encodedQuery&fields=files(id,name)&pageSize=100&spaces=drive"
+        val responseBody = executeRequest(url = url, method = "GET")
+        val files = JSONObject(responseBody).optJSONArray("files") ?: return
+        for (i in 0 until files.length()) {
+            val file = files.getJSONObject(i)
+            val name = file.optString("name")
+            if (name !in keepFileNames) {
+                val fileId = file.getString("id")
+                val encodedId = URLEncoder.encode(fileId, "UTF-8")
+                executeRequest(url = "$DRIVE_API_BASE/files/$encodedId", method = "DELETE")
+            }
         }
     }
 
@@ -106,11 +135,16 @@ class GoogleDriveApiClient(private val accessToken: String) {
         return files.getJSONObject(0).getString("id")
     }
 
-    private fun createMultipartZipFile(folderId: String, fileName: String, content: ByteArray) {
+    private fun createMultipartFile(
+        folderId: String,
+        fileName: String,
+        mimeType: String,
+        content: ByteArray
+    ) {
         val boundary = "uhabits_${UUID.randomUUID().toString().replace("-", "")}"
         val metadata = JSONObject()
             .put("name", fileName)
-            .put("mimeType", DriveExportConstants.ZIP_MIME_TYPE)
+            .put("mimeType", mimeType)
             .put("parents", JSONArray().put(folderId))
 
         val header = buildString {
@@ -118,7 +152,7 @@ class GoogleDriveApiClient(private val accessToken: String) {
             append("Content-Type: application/json; charset=UTF-8\r\n\r\n")
             append(metadata.toString())
             append("\r\n--$boundary\r\n")
-            append("Content-Type: ${DriveExportConstants.ZIP_MIME_TYPE}\r\n\r\n")
+            append("Content-Type: $mimeType\r\n\r\n")
         }.toByteArray(StandardCharsets.UTF_8)
         val footer = "\r\n--$boundary--\r\n".toByteArray(StandardCharsets.UTF_8)
         val payload = header + content + footer
@@ -132,7 +166,7 @@ class GoogleDriveApiClient(private val accessToken: String) {
         )
     }
 
-    private fun updateFileMedia(fileId: String, content: ByteArray) {
+    private fun updateFileMedia(fileId: String, mimeType: String, content: ByteArray) {
         // Use POST + X-HTTP-Method-Override for reliable PATCH semantics on HttpURLConnection.
         val encodedId = URLEncoder.encode(fileId, "UTF-8")
         val url = "$DRIVE_UPLOAD_BASE/files/$encodedId?uploadType=media&fields=id"
@@ -140,7 +174,7 @@ class GoogleDriveApiClient(private val accessToken: String) {
             url = url,
             method = "POST",
             methodOverride = "PATCH",
-            contentType = DriveExportConstants.ZIP_MIME_TYPE,
+            contentType = mimeType,
             body = content
         )
     }

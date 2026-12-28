@@ -30,6 +30,15 @@ object DriveExportConstants {
     const val EXPORTS_FOLDER_NAME = "exports"
     const val LATEST_FILENAME = "latest.zip"
     const val ZIP_MIME_TYPE = "application/zip"
+    const val CSV_MIME_TYPE = "text/csv"
+    const val HABITS_CSV_FILENAME = "Habits.csv"
+    const val CHECKMARKS_CSV_FILENAME = "Checkmarks.csv"
+    const val SCORES_CSV_FILENAME = "Scores.csv"
+    val EXPORT_CSV_FILENAMES = listOf(
+        HABITS_CSV_FILENAME,
+        CHECKMARKS_CSV_FILENAME,
+        SCORES_CSV_FILENAME
+    )
     const val FOLDER_MIME_TYPE = "application/vnd.google-apps.folder"
     const val TARGET_EXPORT_HOUR_LOCAL = 2
     const val TARGET_EXPORT_MINUTE_LOCAL = 0

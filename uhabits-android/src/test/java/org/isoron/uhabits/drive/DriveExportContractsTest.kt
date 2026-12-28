@@ -36,6 +36,15 @@ class DriveExportContractsTest {
     }
 
     @Test
+    fun csvExportConstants_includeAllStandardCsvFiles() {
+        assertEquals("text/csv", DriveExportConstants.CSV_MIME_TYPE)
+        assertEquals(
+            listOf("Habits.csv", "Checkmarks.csv", "Scores.csv"),
+            DriveExportConstants.EXPORT_CSV_FILENAMES
+        )
+    }
+
+    @Test
     fun computeInitialDelay_before2am_schedulesSameDay() {
         val zone = ZoneId.of("UTC")
         val now = ZonedDateTime.of(2026, 12, 28, 1, 30, 0, 0, zone)
