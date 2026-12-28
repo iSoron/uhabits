@@ -59,6 +59,8 @@ import org.isoron.uhabits.utils.dismissCurrentAndShow
 import org.isoron.uhabits.utils.formatTime
 import org.isoron.uhabits.utils.toFormattedString
 
+fun parseTargetValue(text: String): Double? = text.toDoubleOrNull()?.takeIf { it.isFinite() }
+
 fun formatFrequency(freqNum: Int, freqDen: Int, resources: Resources) = when {
     freqNum == 1 && (freqDen == 30 || freqDen == 31) -> resources.getString(R.string.every_month)
     freqDen == 30 || freqDen == 31 -> resources.getString(R.string.x_times_per_month, freqNum)
@@ -316,6 +318,9 @@ class EditHabitActivity : AppCompatActivity() {
         if (habitType == HabitType.NUMERICAL) {
             if (binding.targetInput.text.isEmpty()) {
                 binding.targetInput.error = getString(R.string.validation_cannot_be_blank)
+                isValid = false
+            } else if (parseTargetValue(binding.targetInput.text.toString()) == null) {
+                binding.targetInput.error = getString(R.string.validation_invalid_number)
                 isValid = false
             }
         }
