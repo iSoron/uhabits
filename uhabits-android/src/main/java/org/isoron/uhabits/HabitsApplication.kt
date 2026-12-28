@@ -27,6 +27,7 @@ import org.isoron.platform.time.setToday
 import org.isoron.uhabits.core.database.UnsupportedDatabaseVersionException
 import org.isoron.uhabits.core.reminders.ReminderScheduler
 import org.isoron.uhabits.core.ui.NotificationTray
+import org.isoron.uhabits.drive.DriveExportScheduler
 import org.isoron.uhabits.inject.HabitsApplicationComponent
 import org.isoron.uhabits.inject.create
 import org.isoron.uhabits.utils.DatabaseUtils
@@ -91,6 +92,7 @@ class HabitsApplication : Application() {
             reminderScheduler.scheduleAll()
             widgetUpdater.updateWidgets()
         }
+        DriveExportScheduler.syncSchedule(this)
     }
 
     override fun onTerminate() {
