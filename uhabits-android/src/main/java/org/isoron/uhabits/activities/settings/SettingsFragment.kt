@@ -47,6 +47,7 @@ import org.isoron.uhabits.activities.habits.list.RESULT_IMPORT_DATA
 import org.isoron.uhabits.activities.habits.list.RESULT_REPAIR_DB
 import org.isoron.uhabits.core.preferences.Preferences
 import org.isoron.uhabits.core.ui.NotificationTray
+import org.isoron.uhabits.drive.DriveExportSettings
 import org.isoron.uhabits.notifications.AndroidNotificationTray.Companion.createAndroidNotificationChannel
 import org.isoron.uhabits.notifications.RingtoneManager
 import org.isoron.uhabits.utils.StyledResources
@@ -60,6 +61,7 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
     private var ringtoneManager: RingtoneManager? = null
     private lateinit var prefs: Preferences
     private var widgetUpdater: WidgetUpdater? = null
+    private val driveExportSettings = DriveExportSettings()
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -95,6 +97,7 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
         setResultOnPreferenceClick("exportDB", RESULT_EXPORT_DB)
         setResultOnPreferenceClick("repairDB", RESULT_REPAIR_DB)
         setResultOnPreferenceClick("bugReport", RESULT_BUG_REPORT)
+        driveExportSettings.attach(this)
     }
 
     override fun onCreatePreferences(bundle: Bundle?, s: String?) {
@@ -102,6 +105,7 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
     }
 
     override fun onPause() {
+        driveExportSettings.onPause()
         sharedPrefs!!.unregisterOnSharedPreferenceChangeListener(this)
         super.onPause()
     }
@@ -122,6 +126,9 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
     }
 
     override fun onPreferenceTreeClick(preference: Preference): Boolean {
+        if (driveExportSettings.onPreferenceTreeClick(preference)) {
+            return true
+        }
         val key = preference.key ?: return false
         when (key) {
             "reminderSound" -> {
@@ -166,6 +173,7 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
         }
         updateWeekdayPreference()
         updatePublicBackupFolderSummary()
+        driveExportSettings.onResume(sharedPrefs)
 
         findPreference("reminderSound").isVisible = false
     }
@@ -191,6 +199,7 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
         }
         BackupManager.dataChanged("org.isoron.uhabits")
         updateWeekdayPreference()
+        driveExportSettings.onSharedPreferenceChanged(sharedPreferences, key)
     }
 
     private fun setResultOnPreferenceClick(key: String, result: Int) {

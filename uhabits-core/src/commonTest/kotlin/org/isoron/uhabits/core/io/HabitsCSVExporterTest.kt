@@ -129,4 +129,23 @@ class HabitsCSVExporterTest : BaseUnitTest() {
             assertEquals(expected, entry.content.trimEnd().lines(), "content mismatch for $file")
         }
     }
+
+    @Test
+    fun testExportSummaryArchive() = runTest {
+        val selected: MutableList<Habit> = mutableListOf()
+        for (h in habitList) selected.add(h)
+        val exporter = HabitsCSVExporter(habitList, selected)
+        val bytes = exporter.writeSummaryArchive()
+        assertTrue(bytes.isNotEmpty())
+
+        val entries = ZipReader(bytes).entries()
+        assertEquals(listOf("Checkmarks.csv", "Habits.csv", "Scores.csv"), entries.map { it.name }.sorted())
+
+        for (file in listOf("Habits.csv", "Checkmarks.csv", "Scores.csv")) {
+            val entry = entries.find { it.name == file }
+            assertNotNull(entry, "$file should exist in summary zip")
+            val expected = fileOpener.openResourceFile("csv_export/$file").lines()
+            assertEquals(expected, entry.content.trimEnd().lines(), "content mismatch for $file")
+        }
+    }
 }

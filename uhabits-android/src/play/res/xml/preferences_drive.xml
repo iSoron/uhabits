@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  ~ Copyright (C) 2016-2026 Álinson Santos Xavier <git@axavier.org>
+  ~
+  ~ This file is part of Loop Habit Tracker.
+  ~
+  ~ Loop Habit Tracker is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by the
+  ~ Free Software Foundation, either version 3 of the License, or (at your
+  ~ option) any later version.
+  ~
+  ~ Loop Habit Tracker is distributed in the hope that it will be useful, but
+  ~ WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+  ~ or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+  ~ more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License along
+  ~ with this program. If not, see <http://www.gnu.org/licenses/>.
+  -->
+
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory
+        android:key="driveExportCategory"
+        android:title="@string/drive_export_category">
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="pref_drive_auto_export_enabled"
+            android:summary="@string/drive_export_enable_summary"
+            android:title="@string/drive_export_enable_title"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="pref_drive_account"
+            android:summary="@string/drive_export_account_not_connected"
+            android:title="@string/drive_export_account_title"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:dependency="pref_drive_auto_export_enabled"
+            android:key="pref_drive_wifi_only"
+            android:summary="@string/drive_export_wifi_only_summary"
+            android:title="@string/drive_export_wifi_only_title"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:dependency="pref_drive_auto_export_enabled"
+            android:key="pref_drive_charging_only"
+            android:summary="@string/drive_export_charging_only_summary"
+            android:title="@string/drive_export_charging_only_title"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:dependency="pref_drive_auto_export_enabled"
+            android:key="pref_drive_skip_unchanged"
+            android:summary="@string/drive_export_skip_unchanged_summary"
+            android:title="@string/drive_export_skip_unchanged_title"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="pref_drive_status"
+            android:summary="@string/drive_export_status_never"
+            android:title="@string/drive_export_status_title"
+            app:iconSpaceReserved="false" />
+
+    </PreferenceCategory>
+
+</PreferenceScreen>

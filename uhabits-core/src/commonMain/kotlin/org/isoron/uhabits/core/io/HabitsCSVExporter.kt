@@ -39,7 +39,7 @@ class HabitsCSVExporter(
 
     suspend fun writeArchive(): ByteArray {
         val zip = ZipWriter()
-        zip.addEntry("Habits.csv", allHabits.writeCSV())
+        zip.addEntry("Habits.csv", writeHabitsCSV())
         for (h in selectedHabits) {
             val habitDirName = habitDirName(h)
             zip.addEntry("${habitDirName}Scores.csv", writeScores(h))
@@ -49,6 +49,20 @@ class HabitsCSVExporter(
         zip.addEntry("Checkmarks.csv", writeMultipleHabitsCheckmarks())
         return zip.toBytes()
     }
+
+    suspend fun writeSummaryArchive(): ByteArray {
+        val zip = ZipWriter()
+        zip.addEntry("Habits.csv", writeHabitsCSV())
+        zip.addEntry("Scores.csv", writeMultipleHabitsScores())
+        zip.addEntry("Checkmarks.csv", writeMultipleHabitsCheckmarks())
+        return zip.toBytes()
+    }
+
+    fun writeHabitsCSV(): String = allHabits.writeCSV()
+
+    fun writeCheckmarksCSV(): String = writeMultipleHabitsCheckmarks()
+
+    fun writeScoresCSV(): String = writeMultipleHabitsScores()
 
     private fun habitDirName(h: Habit): String {
         val sane = sanitizeFilename(h.name)

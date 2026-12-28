@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  ~ Copyright (C) 2016-2026 Álinson Santos Xavier <git@axavier.org>
+  ~
+  ~ This file is part of Loop Habit Tracker.
+  ~
+  ~ Loop Habit Tracker is free software: you can redistribute it and/or modify
+  ~ it under the terms of the GNU General Public License as published by the
+  ~ Free Software Foundation, either version 3 of the License, or (at your
+  ~ option) any later version.
+  ~
+  ~ Loop Habit Tracker is distributed in the hope that it will be useful, but
+  ~ WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+  ~ or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+  ~ more details.
+  ~
+  ~ You should have received a copy of the GNU General Public License along
+  ~ with this program. If not, see <http://www.gnu.org/licenses/>.
+  -->
+<resources>
+    <string name="drive_export_category">Google Drive CSV backup</string>
+    <string name="drive_export_enable_title">Daily automatic CSV export</string>
+    <string name="drive_export_enable_summary">Opt-in: uploads habits-YYYY-MM-DD.zip and latest.zip (Habits.csv, Checkmarks.csv, Scores.csv) to LoopHabitTracker/exports around 2:00 AM local time. No data is sent anywhere except your own Google Drive.</string>
+    <string name="drive_export_account_title">Google account</string>
+    <string name="drive_export_account_not_connected">Not connected. Tap to grant access to files created by this app only (drive.file scope).</string>
+    <string name="drive_export_account_connected">Connected (drive.file scope). Tap to disconnect.</string>
+    <string name="drive_export_account_connected_email">Connected as %1$s (drive.file scope). Tap to disconnect.</string>
+    <string name="drive_export_account_auth_required">Authorization expired. Tap to reconnect Google Drive.</string>
+    <string name="drive_export_disconnect_title">Disconnect Google Drive?</string>
+    <string name="drive_export_disconnect_message">Automatic daily CSV exports will stop and your stored connection status will be cleared.</string>
+    <string name="drive_export_disconnect_confirm">Disconnect</string>
+    <string name="drive_export_wifi_only_title">Wi-Fi only</string>
+    <string name="drive_export_wifi_only_summary">Wait for an unmetered network before uploading.</string>
+    <string name="drive_export_charging_only_title">Only while charging</string>
+    <string name="drive_export_charging_only_summary">Wait until the device is plugged in before uploading.</string>
+    <string name="drive_export_skip_unchanged_title">Skip if unchanged</string>
+    <string name="drive_export_skip_unchanged_summary">Skip uploading when CSV contents match the previous export.</string>
+    <string name="drive_export_status_title">Backup status</string>
+    <string name="drive_export_status_never">No exports yet. Tap to export now once connected.</string>
+    <string name="drive_export_status_success">Last export: %1$s. Tap to export now.</string>
+    <string name="drive_export_status_skipped">Last export: %1$s (unchanged, skipped %2$s). Tap to export now.</string>
+    <string name="drive_export_status_error">Last error (%1$s): %2$s. Tap to retry.</string>
+    <string name="drive_export_status_error_with_success">Last error (%1$s): %2$s. Last success: %3$s. Tap to retry.</string>
+    <string name="drive_export_status_queued">Export queued…</string>
+    <string name="drive_export_auth_failed">Could not authorize Google Drive: %1$s</string>
+    <string name="drive_export_connect_first">Connect a Google account to enable daily Drive export.</string>
+    <string name="drive_export_error_auth_required">Google Drive authorization expired. Reconnect in Settings.</string>
+    <string name="drive_export_error_no_habits">Export skipped: failed to generate CSV.</string>
+    <string name="drive_export_error_max_retries">Upload failed after %1$d attempts: %2$s</string>
+</resources>

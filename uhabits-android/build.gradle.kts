@@ -59,6 +59,17 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    flavorDimensions += "distribution"
+
+    productFlavors {
+        create("play") {
+            dimension = "distribution"
+        }
+        create("fdroid") {
+            dimension = "distribution"
+        }
+    }
+
     signingConfigs {
         if (System.getenv("LOOP_KEY_ALIAS") != null) {
             create("release") {
@@ -126,6 +137,8 @@ dependencies {
     implementation(libs.opencsv)
     implementation(libs.konfetti.xml)
     implementation(project(":uhabits-core"))
+    "playImplementation"(libs.androidx.work.runtime.ktx)
+    "playImplementation"(libs.play.services.auth)
     ksp(libs.kotlin.inject.compiler)
 
     androidTestImplementation(libs.annotation)
