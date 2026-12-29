@@ -100,6 +100,16 @@ class DateUtilsTest {
     // ---------------------------------------------------------------
 
     @Test
+    fun testUpcomingReminderInSpringGap() {
+        DateUtils.setFixedTimeZone(TimeZone.getTimeZone("America/New_York"))
+        DateUtils.setFixedLocalTime(unixTime(2024, Calendar.MARCH, 10, 1, 45))
+
+        val reminder = DateUtils.getUpcomingTimeInMillis(2, 30)
+        assertEquals(unixTime(2024, Calendar.MARCH, 10, 7, 30), reminder)
+        assertEquals(unixTime(2024, Calendar.MARCH, 10, 3, 30), DateUtils.removeTimezone(reminder))
+    }
+
+    @Test
     fun testGetUpcomingTimeInMillis() {
         val fixedTime = unixTime(2015, Calendar.JANUARY, 25, 8, 0)
         DateUtils.setFixedLocalTime(fixedTime)
