@@ -30,7 +30,10 @@ object DateUtils {
         localTimestamp: Long,
         tz: TimeZone = fixedTimeZone ?: TimeZone.getDefault()
     ): Long {
-        return localTimestamp - tz.getOffset(localTimestamp - tz.getOffset(localTimestamp))
+        val candidate = localTimestamp - tz.getOffset(localTimestamp)
+        val adjusted = localTimestamp - tz.getOffset(candidate)
+        // In a spring gap the two offsets can map the requested time to opposite sides of the gap.
+        return if (removeTimezone(adjusted, tz) < localTimestamp) candidate else adjusted
     }
 
     fun removeTimezone(
