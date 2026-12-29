@@ -24,6 +24,13 @@ import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.text.ParseException
 
+// The keyboard can use a different numeral system from the app locale.
+private val decimalDigits = buildString {
+    for (ch in '0'..Char.MAX_VALUE) {
+        if (ch.isDigit()) append(ch)
+    }
+}
+
 class NumberDialog : AppCompatDialogFragment() {
 
     var onToggle: (Double, String) -> Unit = { _, _ -> }
@@ -108,7 +115,7 @@ class NumberDialog : AppCompatDialogFragment() {
     private fun fixDecimalSeparator(view: CheckmarkPopupBinding) {
         // https://stackoverflow.com/a/34256139
         val separator = DecimalFormatSymbols.getInstance().decimalSeparator
-        view.value.keyListener = DigitsKeyListener.getInstance("0123456789$separator")
+        view.value.keyListener = DigitsKeyListener.getInstance(decimalDigits + separator)
 
         // https://github.com/flutter/flutter/issues/61175
         val currKeyboard = Settings.Secure.getString(
