@@ -230,6 +230,39 @@ class SQLiteHabitListTest : BaseUnitTest() {
     }
 
     @Test
+    fun testMoveBefore_withCategories() = dbTest {
+        val first = habitList.getById(1)!!
+        val last = habitList.getById(10)!!
+        first.category = "Health"
+        last.category = "Health"
+        habitList.update(listOf(first, last))
+
+        habitList.moveBefore(last, first)
+        assertSameOrderAfterReload(listOf(2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L, 1L))
+    }
+
+    @Test
+    fun testMoveAfter_afterRemove() = dbTest {
+        habitList.remove(habitList.getById(1)!!)
+        habitList.moveAfter(habitList.getById(2)!!, habitList.getById(3)!!)
+        assertSameOrderAfterReload(listOf(3L, 2L, 4L, 5L, 6L, 7L, 8L, 9L, 10L))
+        repository.findAll().forEachIndexed { i, r -> assertEquals(i, r.position) }
+    }
+
+    @Test
+    fun testUpdate_afterRemove() = dbTest {
+        habitList.remove(habitList.getById(1)!!)
+        habitList.update(habitList.getById(2)!!)
+        repository.findAll().forEachIndexed { i, r -> assertEquals(i, r.position) }
+    }
+
+    private fun assertSameOrderAfterReload(expected: List<Long>) {
+        assertEquals(expected, habitList.map { it.id!! })
+        (habitList as SQLiteHabitList).reload()
+        assertEquals(expected, habitList.map { it.id!! })
+    }
+
+    @Test
     fun testMoveBefore_onSortedList() = dbTest {
         habitList.primaryOrder = HabitList.Order.BY_SCORE_DESC
         assertFailsWith<IllegalStateException> {
